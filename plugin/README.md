@@ -62,6 +62,7 @@ The plugin does the `/clear` for you. Once a chat re-reads 80,000 tokens a reply
 - A slash command.
 - A message with a picture or an `@file`.
 - A message sent while Claude is working.
+- A message from a program built on the Agent SDK, or from `claude -p`, where none of Claude Code's own apps (the terminal, VS Code, the Desktop app, a phone) shows the session. Such a program might never show the fresh chat's reply, so the message is answered in the chat.
 - A fresh chat whose very first request was already that long (a long carry-over, many tools). It is not made fresh again until it has grown 30,000 tokens past that first request, with or without work running.
 - Before 1.3, each message there went to another fresh chat.
 

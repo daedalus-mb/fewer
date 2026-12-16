@@ -24,6 +24,11 @@ stand-in on PATH, which prints a stand-in install script (or fails as curl does 
   not count; a compaction takes the size away (the mod's 30-second look), /clear at once, and the
   next reply brings its own; each change asks for a redraw; a resumed chat (--continue) shows its
   size before its first reply; with Fewer off, no line whatever the size;
+- a program of the Agent SDK's own (issue #2): in such a session with no app of Claude Code's own
+  attached, `autoclear = on` and a chat that re-reads 90,000 tokens a reply, the next message
+  stays in the chat (its request holds the chat before) and the result that answers it is the
+  reply, not a drop. The sessions below attach the VS Code panel's surface first, as the extension
+  does (ui_attach, `vscode`: the session then draws on it);
 - fresh chats after background work (1.3), in such a session with `autoclear = on`, `busy = off`
   and a chat that re-reads 90,000 tokens a reply: while a command its reply started in the background runs,
   the next message stays in the chat; once the command has ended and Claude Code's notification
@@ -927,9 +932,12 @@ def shown(tree):
 class Chat:
     """A session in stream-json whose prompts are sent one at a time (sdk() sends one): `prompt`
     waits for the reply, then for the mod's hook on it to settle (the debug log's line); `band`
-    asks for the band and says what it shows. A tool's permission asked meanwhile is given."""
+    asks for the band and says what it shows. A tool's permission asked meanwhile is given.
+    `attach`: the VS Code panel's surface attached first, as the extension attaches it, so an app
+    of Claude Code's own draws the session (issue #2: without one, a program of the Agent SDK's
+    own, a message never goes to a fresh chat)."""
 
-    def __init__(self, args, env, debug):
+    def __init__(self, args, env, debug, attach=False):
         self.debug = debug
         self.p = subprocess.Popen([claude, "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--permission-prompt-tool", "stdio", "--debug-file", debug, *args],
                                   cwd=proj, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
@@ -939,6 +947,15 @@ class Chat:
         self.invalidates = 0
         self.asks = 0
         threading.Thread(target=self.read, daemon=True).start()
+        self.surfaces = self.attach() if attach else None
+
+    def attach(self):
+        """The VS Code panel's surface attached, as the extension sends it (ui_attach, `vscode`, with
+        no requests of its own to answer): the surfaces the session then draws on."""
+        self.send(dict(type="control_request", request_id="attach-vscode", request=dict(subtype="ui_attach", surface="vscode", client_id="plugin-check-panel",
+                                                                                        viewport=dict(columns=100, rows=30, isFullscreen=False, locale="en-US"))))
+        j = self.wait(lambda j: j.get("type") == "control_response" and (j.get("response") or {}).get("request_id") == "attach-vscode", 60)
+        return (((j or {}).get("response") or {}).get("response") or {}).get("surfaces")
 
     def read(self):
         for line in self.p.stdout:
@@ -1111,9 +1128,33 @@ def calm(c, seconds=3):
     return last
 
 
-debug = os.path.join(WORK, "debug-auto.txt")
+# (issue #2; a program of the Agent SDK's own) With no app of Claude Code's own attached, the
+# session draws on no surface: in a chat that re-reads 90,000 tokens a reply, the next message
+# stays in the chat, and the result that answers it is the reply, not a drop (such a program may
+# show nothing after that result, or end its input there)
+debug = os.path.join(WORK, "debug-auto-sdk.txt")
 c = Chat(PLUG, cenv(FEWER_HOME=auto_store), debug)
 c.until("session.start", 1)
+first = c.prompt("PLUGIN-CHECK-AUTO SDK-FIRST SIZE=90000: say hello", "turn.complete")
+c.send(dict(type="user", message=dict(role="user", content=[dict(type="text", text="PLUGIN-CHECK-AUTO SDK-STAY SIZE=90000: now review the parser module")])))
+answer = c.wait(lambda j: j.get("type") == "result") or dict()
+calm(c)
+stayed = None
+for req in reversed(REQS):
+    texts = user_texts(req)
+    if texts and "SDK-STAY" in texts[-1]:
+        stayed = any("SDK-FIRST" in t for t in texts[:-1])
+        break
+code, err = c.close()
+text, bad = problems(debug)
+ok(first == "success" and answer.get("subtype") == "success" and "dropped" not in str(answer.get("result")) and stayed is True and code == 0 and not bad,
+   "a program of the Agent SDK's own (issue #2), no app of Claude Code's own attached: the next message stays in the chat (the chat before came with it: %r), its result the reply: %r %r; exit %d %r %r"
+   % (stayed, answer.get("subtype"), str(answer.get("result"))[:120], code, bad[:5], err[-300:]))
+
+debug = os.path.join(WORK, "debug-auto.txt")
+c = Chat(PLUG, cenv(FEWER_HOME=auto_store), debug, attach=True)
+c.until("session.start", 1)
+ok(c.surfaces == ["vscode"], "the VS Code panel's surface attached, as the extension attaches it: the session draws on %r" % (c.surfaces,))
 done = c.prompt("PLUGIN-CHECK-AUTO BG-COMMAND GATE=gate-one SIZE=90000: start the command", "turn.complete")
 stayed = ask(c, "PLUGIN-CHECK-AUTO STAY-ONE SIZE=90000: say whether it still runs", "STAY-ONE")
 calm(c)
@@ -1214,7 +1255,7 @@ def told(req_text):
 
 
 debug = os.path.join(WORK, "debug-fresh.txt")
-c = Chat(PLUG, cenv(FEWER_HOME=fresh_store), debug)
+c = Chat(PLUG, cenv(FEWER_HOME=fresh_store), debug, attach=True)
 c.until("session.start", 1)
 first = len(REQS)
 started = [c.prompt("%s BG-COMMAND GATE=gate-fresh-c SIZE=50000: start the command" % FRESH_OLD, "turn.complete"),
@@ -1319,7 +1360,7 @@ with open(os.path.join(twice_store, "config"), "w") as f:
 TWICE_OLD = "PLUGIN-CHECK-TWICE-OLD"
 LIMIT = r"\(started [0-9: -]+ UTC: it ends when its command exits, TaskStop or the user stops it, or by [0-9: -]+ UTC at the latest, its time limit"
 debug = os.path.join(WORK, "debug-twice.txt")
-c = Chat(PLUG, cenv(FEWER_HOME=twice_store), debug)
+c = Chat(PLUG, cenv(FEWER_HOME=twice_store), debug, attach=True)
 c.until("session.start", 1)
 first = len(REQS)
 started = [c.prompt("%s BG-COMMAND GATE=gate-twice-c SIZE=50000: start the command" % TWICE_OLD, "turn.complete"),
@@ -1448,7 +1489,7 @@ def wf_wait(c, cond, seconds=90):
 
 debug = os.path.join(WORK, "debug-wfbusy.txt")
 # (Fewer's program found, as an installed Fewer is: it gives a workflow's agent its job)
-c = Chat(PLUG, cenv(FEWER_HOME=wf_store, FEWER_BIN_DIR=os.path.dirname(SEARCH)), debug)
+c = Chat(PLUG, cenv(FEWER_HOME=wf_store, FEWER_BIN_DIR=os.path.dirname(SEARCH)), debug, attach=True)
 c.until("session.start", 1)
 first = len(REQS)
 started = [c.prompt("%s WFBUSY-MONITORS SIZE=50000: start the two monitors" % WF_OLD, "turn.complete"),
@@ -1531,7 +1572,7 @@ write_line(split_store, SAVED)
 with open(os.path.join(split_store, "config"), "w") as f:
     f.write("savers.on = 2026-12-04\nbusy = fresh\nbusy_at = 80000\n")
 debug = os.path.join(WORK, "debug-split.txt")
-c = Chat(PLUG, cenv(FEWER_HOME=split_store), debug)
+c = Chat(PLUG, cenv(FEWER_HOME=split_store), debug, attach=True)
 c.until("session.start", 1)
 first = len(REQS)
 c.prompt("PLUGIN-CHECK-SPLIT-OLD SPLIT-AGENT SIZE=90000: start the helper", "turn.complete")
@@ -1577,7 +1618,7 @@ with open(os.path.join(busy_store, "config"), "w") as f:
     f.write("savers.on = 2026-12-04\nbusy = compact\n")
 debug = os.path.join(WORK, "debug-busy.txt")
 filler = " ".join("%s-FILLER-%d" % (BUSY_MARK, i) for i in range(5000))
-c = Chat(PLUG, cenv(FEWER_HOME=busy_store), debug)
+c = Chat(PLUG, cenv(FEWER_HOME=busy_store), debug, attach=True)
 c.until("session.start", 1)
 first = len(REQS)
 done = c.prompt("%s BG-COMMAND GATE=gate-busy SIZE=160000: start the command. %s" % (BUSY_MARK, filler), "turn.complete")

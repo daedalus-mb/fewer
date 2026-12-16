@@ -41,6 +41,14 @@
 // Code's own list of the work in flight at each end of a reply (the Stop event's background_tasks:
 // a task it no longer lists has ended). Probed on 2.1.332, stream-json and a terminal alike.
 //
+// A message of an SDK host (the Agent SDK, `claude -p` in stream-json) goes to a fresh chat only
+// where an app of Claude Code's own draws the session ($.session.surfaces(): the VS Code panel,
+// the Desktop app, a phone), which shows the toast and the fresh chat's reply. Elsewhere it stays
+// in the chat (issue #2): the host's message is answered by the result that says it was dropped,
+// and the reply to the message sent again comes after that result, where a program of the Agent
+// SDK's own may show nothing; one that ends its input there ends the session before the message
+// is sent again (both probed on 2.1.341 and 2.1.348).
+//
 // One fresh chat after another, none (the same rule whether work runs or not; before 1.3, a chat
 // whose fresh start already read AUTO_AT went to another fresh chat at each message, re-reading as
 // much and losing what it had read): a chat Fewer made fresh whose first request already read
@@ -197,8 +205,9 @@ const CLAUDE_NEEDED =
 
 // Fewer's own /clear: the chat's size, in tokens a reply, from which the next message goes to a
 // fresh chat; a reply shorter than this many words stays; where the message must come from (the
-// terminal's prompt box, an editor's panel or an SDK host, Remote Control); how often the
-// watcher looks for a message held back (milliseconds)
+// terminal's prompt box, an SDK host where an app of Claude Code's own draws the session, appDraws:
+// an editor's panel, the Desktop app; Remote Control); how often the watcher looks for a message
+// held back (milliseconds)
 const AUTO_AT = 80000
 const AUTO_WORDS = 4
 const AUTO_KINDS = ['composer', 'sdk', 'bridge']
@@ -499,6 +508,8 @@ export function register(on) {
     auto = await autoOn($)
     await busyRead($)
     if (!clearsFirst(e)) return next(e)
+    // (an SDK host's message: only where an app of Claude Code's own draws the session, issue #2)
+    if (e.origin?.kind === 'sdk' && !(await appDraws($))) return next(e)
     held = e.text
     return { drop: `Fewer: this chat re-reads ${short(size)} tokens a reply, so your message goes to a fresh chat; where you were is carried over` }
   })
@@ -879,6 +890,23 @@ function clearsFirst(e) {
   const text = typeof e.text === 'string' ? e.text.trim() : ''
   if (/^[/!#]/.test(text) || /(^|\s)@\S/.test(text)) return false
   return text.split(/\s+/).length >= AUTO_WORDS
+}
+
+// Whether an app of Claude Code's own draws this session (the VS Code panel, the Desktop app, a
+// phone: $.session.surfaces()), so the person sees the toast and the reply of a fresh chat that a
+// message of an SDK host went to. A program of the Agent SDK's own and `claude -p` draw none
+// (issue #2). An engine before surfaces(): the surface it names; none where it names none or fails
+async function appDraws($) {
+  try {
+    const surfaces = await $.session.surfaces()
+    return Array.isArray(surfaces) && surfaces.length > 0
+  } catch {
+    try {
+      return (await $.session.surface()) != null
+    } catch {
+      return false
+    }
+  }
 }
 
 // Whether work this chat started in the background still runs, or may (its end cannot be told)

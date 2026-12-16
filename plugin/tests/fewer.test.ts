@@ -503,6 +503,55 @@ test('autoclear on: from 80K a reply, the next message goes to a fresh chat, wor
   expect((await $.prompt.submit({ text: LONG_ASK, ...TYPED })).drop).toBeUndefined()
 })
 
+// A message of an SDK host (the Agent SDK, `claude -p` in stream-json)
+const FROM_SDK = { wait: false, origin: { kind: 'sdk' } } as const
+
+test("autoclear on: an SDK host's message goes to a fresh chat only where an app of Claude Code's own draws the session (issue #2)", async ($, on) => {
+  const clock = mock.clock(on)
+  machine(on, { '/home/u/.fewer': '', '/home/u/.fewer/config': 'savers.on = 2026-12-04\nautoclear = on\n' }, { HOME: '/home/u' })
+  chat(on)
+  const surfaces: string[] = []
+  on('session.surfaces', () => ({ value: [...surfaces] }))
+  const { entered, commands, filled } = engine(on)
+  await start($)
+  // (a program of the Agent SDK's own, or claude -p: nothing draws the session, so the message
+  // is answered in the chat, as without Fewer: no drop, no /clear, nothing sent again)
+  await longChat($, 90000)
+  expect((await $.prompt.submit({ text: LONG_ASK, ...FROM_SDK })).drop).toBeUndefined()
+  for (let i = 0; i < 4; i++) await clock.advance(250)
+  expect(commands).toEqual([])
+  expect(entered).toEqual([{ text: LONG_ASK, kind: 'sdk', asUser: undefined }])
+  // (the VS Code panel draws it: a fresh chat, as from the terminal's prompt box)
+  surfaces.push('vscode')
+  await longChat($, 90000)
+  const r = await $.prompt.submit({ text: LONG_ASK, ...FROM_SDK })
+  expect(r.drop).toBe('Fewer: this chat re-reads 90K tokens a reply, so your message goes to a fresh chat; where you were is carried over')
+  for (let i = 0; i < 4 && entered.length < 2; i++) await clock.advance(250)
+  expect(commands).toEqual(['clear'])
+  expect(entered).toEqual([
+    { text: LONG_ASK, kind: 'sdk', asUser: undefined },
+    { text: LONG_ASK, kind: 'plugin', asUser: true },
+  ])
+  expect(filled).toEqual([])
+})
+
+test("autoclear on: an SDK host's message stays in the chat where the engine cannot say what draws the session", async ($, on) => {
+  const clock = mock.clock(on)
+  machine(on, { '/home/u/.fewer': '', '/home/u/.fewer/config': 'savers.on = 2026-12-04\nautoclear = on\n' }, { HOME: '/home/u' })
+  chat(on)
+  on('session.surfaces', () => ({ deny: 'session.surfaces failed' }))
+  on('session.surface', () => ({ deny: 'session.surface failed' }))
+  const { entered, commands } = engine(on)
+  await start($)
+  await longChat($, 90000)
+  expect((await $.prompt.submit({ text: LONG_ASK, ...FROM_SDK })).drop).toBeUndefined()
+  for (let i = 0; i < 4; i++) await clock.advance(250)
+  expect(commands).toEqual([])
+  expect(entered).toEqual([{ text: LONG_ASK, kind: 'sdk', asUser: undefined }])
+  // (the terminal's prompt box goes on as before)
+  expect((await $.prompt.submit({ text: LONG_ASK, ...TYPED })).drop).toContain('Fewer:')
+})
+
 // The history librarian: a conversation of `n` exchanges, each a call that read a long file and
 // its result, and a Write of a long text, then a few words
 const TRIM_MARK = 'fewer: the history librarian'
