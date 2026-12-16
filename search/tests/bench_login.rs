@@ -1,5 +1,5 @@
-//! The login of the paid runs on GitHub that Fewer's own benchmark and SlopCodeBench make
-//! (.github/workflows/benchmark.yml, scbench.yml): the plan's token unless a key is asked for,
+//! The login of the paid runs on GitHub that Fewer's own benchmark makes
+//! (.github/workflows/benchmark.yml): the plan's token unless a key is asked for,
 //! never both, given only to the step that starts Claude Code and to the step that cuts it out of
 //! the results; every file read and cut before the one upload; the token's run as it was before
 //! the key came (each step's text against the file of commit 98ab062, by its FNV-1a number).
@@ -13,7 +13,7 @@ use std::process::{Command, Output, Stdio};
 const SYSTEM_PATH: &str = "/usr/bin:/bin";
 const KEY: &str = "ANTHROPIC_API_KEY: ${{ inputs.login == 'key' && secrets.SKB_ANTHROPIC_API_KEY || '' }}";
 const TOKEN: &str = "CLAUDE_CODE_OAUTH_TOKEN: ${{ inputs.login == 'token' && secrets.CLAUDE_CODE_OAUTH_TOKEN || '' }}";
-/// A made-up key, as long as real ones are (skb_runner.rs's own, with its base64 below).
+/// A made-up key, as long as real ones are (with its base64 below).
 const LONG_KEY: &str = "made-up-long-key-of-this-test-0123456789-ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
 fn repo(path: &str) -> PathBuf {
@@ -73,8 +73,7 @@ fn bash(script: &str, env: &[(&str, &str)]) -> Output {
 
 #[test]
 fn the_login_is_one_and_reaches_only_the_run_and_the_cut() {
-    let cut = heredoc(&read(".github/workflows/skillsbench.yml")).to_string();
-    for (path, p, runs) in [(".github/workflows/benchmark.yml", "BENCH", "python3 bench/bench.py \"$@\"\n"), (".github/workflows/scbench.yml", "SCB", "run: bash bench/scb/run.sh ")] {
+    for (path, p, runs) in [(".github/workflows/benchmark.yml", "BENCH", "python3 bench/bench.py \"$@\"\n")] {
         let flow = read(path);
         // by hand only, and the login an input: the plan's token unless a key is asked for
         let on: Vec<&str> = flow.lines().skip_while(|l| *l != "on:").skip(1).take_while(|l| l.starts_with(' ')).filter(|l| !l.starts_with("   ")).collect();
@@ -91,10 +90,10 @@ fn the_login_is_one_and_reaches_only_the_run_and_the_cut() {
         assert_eq!(with.len(), 2, "{path}");
         let (run, clean, upload) = (&steps[with[0]], &steps[with[1]], steps.last().unwrap());
         assert!(run.contains(runs) && run.contains(KEY) && run.contains(TOKEN) && with[1] == steps.len() - 2, "{path}");
-        // the cut: skillsbench.yml's own, word for word (skb_runner.rs runs it on a login whole,
-        // in pieces, in base64, in a name, in a compressed file and behind a link), with the same
-        // login as the run, before the one upload, which waits for it
-        assert!(clean.starts_with("      - name: The results without the login\n        id: clean\n") && clean.contains(TOKEN) && heredoc(&flow) == cut, "{path}");
+        // the cut: word for word as it was (its FNV-1a number; the_benchmarks_upload_is_gathered_and_cut
+        // runs it on a login whole, in pieces, in base64, in a name, in a compressed file and behind
+        // a link), with the same login as the run, before the one upload, which waits for it
+        assert!(clean.starts_with("      - name: The results without the login\n        id: clean\n") && clean.contains(TOKEN) && fnv(heredoc(&flow)) == 0x32d959fcf32e2d89, "{path}");
         // the cut is given the key exactly when the first step lets a key's run through: while a
         // key is refused the cut still runs (after a failure) and must not be handed the secret,
         // and a key's run that starts must have its key cut out
@@ -103,7 +102,7 @@ fn the_login_is_one_and_reaches_only_the_run_and_the_cut() {
         assert_eq!((flow.matches("upload-artifact").count(), flow.matches("id: clean").count()), (1, 1), "{path}");
         // nothing prints the login: no trace, no dump of the environment, and no script that
         // writes either variable out (run.sh only asks whether each is set)
-        for file in [path, "bench/bench.py", "bench/scb/run.sh", "bench/scb/base/claude-fewer"] {
+        for file in [path, "bench/bench.py"] {
             let t = read(file);
             for bad in ["set -x", "xtrace", "printenv", "$ANTHROPIC_API_KEY", "${ANTHROPIC_API_KEY}", "$CLAUDE_CODE_OAUTH_TOKEN", "${CLAUDE_CODE_OAUTH_TOKEN}", "$env:ANTHROPIC", "$env:CLAUDE_CODE_OAUTH"] {
                 assert!(!t.contains(bad), "{file}: {bad}");
@@ -113,14 +112,13 @@ fn the_login_is_one_and_reaches_only_the_run_and_the_cut() {
         // named), and no other name. A key's run goes through with Fewer's own setups, and with
         // one of the five other tools it stops here by that tool's name, before anything is
         // fetched (Claude Code gives a key to every program it starts, their hooks and servers
-        // too), after the line that names an unset secret; SlopCodeBench has no such setup. No
-        // switch of Claude Code's is set for a key. The
-        // benchmark's job token can only read and its checkout does not leave it in .git/config
-        // (scbench.yml's could only read before)
+        // too), after the line that names an unset secret. No switch of Claude Code's is set for
+        // a key. The benchmark's job token can only read and its checkout does not leave it in
+        // .git/config
         let checkout = if p == "BENCH" { "      - uses: actions/checkout@v4\n        with:\n          persist-credentials: false\n" } else { "      - uses: actions/checkout@v4\n" };
         assert!(steps[0].starts_with("      - name: The login") && steps[1] == checkout && flow.contains("\npermissions:\n  contents: read\njobs:\n"), "{path}");
         let check = script(&steps[0]);
-        let first = |login: &str, key: &str, token: &str, setups: &str| bash(&check, &[(&format!("{p}_LOGIN"), login), (&format!("{p}_KEY_SET"), key), (&format!("{p}_TOKEN_SET"), token), (&format!("{p}_SETUPS"), setups), ("SCB_SETUP", "default"), ("SCB_CHECKPOINTS", "8")]);
+        let first = |login: &str, key: &str, token: &str, setups: &str| bash(&check, &[(&format!("{p}_LOGIN"), login), (&format!("{p}_KEY_SET"), key), (&format!("{p}_TOKEN_SET"), token), (&format!("{p}_SETUPS"), setups)]);
         for setups in ["claude,fewer", "claude,fewer,concise,rtk,caveman,headroom,context-mode"] {
             let o = first("token", "false", "true", setups);
             assert!(o.status.success() && o.stdout.is_empty(), "{path} token: {}{}", text(&o.stdout), text(&o.stderr));
@@ -175,26 +173,6 @@ fn the_tokens_run_is_the_run_before_the_key() {
     assert!(lines[1..4].iter().all(|l| l.starts_with("        # ")));
     let as_it_was: String = [&lines[..1], &lines[4..5], &lines[7..]].concat().iter().map(|l| format!("{l}\n")).collect();
     assert_eq!(fnv(&as_it_was), 0x117e377c2e1591e8);
-
-    // scbench.yml: the job, the checkout, the build, uv and the upload as they were; the run as
-    // it was but for the login asked for (with `token`: the token, as before) and its name
-    let flow = read(".github/workflows/scbench.yml");
-    let head = flow.split_once("\njobs:\n").unwrap().1.split_once("    steps:\n").unwrap().0;
-    assert_eq!(fnv(head), 0x5459995d08ffeb53);
-    let all = steps(&flow);
-    let now: Vec<u64> = all.iter().map(|s| fnv(s)).collect();
-    assert_eq!([now[1], now[2], now[3], now[6]], [0x85bf87f93fe7cc5e, 0x863fd4f89be686d1, 0x639f133d69f6f3ea, 0x2443ecac7806fb05]);
-    assert_eq!(now.len(), 7);
-    let as_it_was = all[4]
-        .replace(&format!("          {KEY}\n"), "")
-        .replace("          SCB_LOGIN: ${{ inputs.login }}\n", "")
-        .replace(TOKEN, "CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}")
-        .replace("the next only, and only the one asked for)", "the next only)");
-    assert_eq!(fnv(&as_it_was), 0x1ca9352cd19ff368);
-    // run.sh with `token` (and with no name): the harness's own name for the plan's token, the
-    // one login it needs, and the same command
-    let run_sh = read("bench/scb/run.sh");
-    assert!(run_sh.contains("\nlogin=${SCB_LOGIN:-token}\n") && run_sh.contains("\ntoken)\n  provider=claude_code_oauth\n") && run_sh.contains("\n  : \"${CLAUDE_CODE_OAUTH_TOKEN:?the login (claude setup-token)}\"\n") && run_sh.contains("\n  --model \"$provider/opus-5.5\" \\\n"));
 }
 
 #[test]
@@ -251,18 +229,16 @@ fn the_benchmarks_upload_is_gathered_and_cut() {
 fn the_readme_says_the_login_what_a_key_costs_and_the_free_check() {
     let readme = read("bench/LOGIN.md").split_whitespace().collect::<Vec<_>>().join(" ");
     for said in [
-        "take `-f login=token` or `-f login=key`, and start by hand only",
+        "takes `-f login=token` or `-f login=key`, and starts by hand only",
         "`SKB_ANTHROPIC_API_KEY`, given as `ANTHROPIC_API_KEY`",
         "A run has one login, never both, and a `key` run whose secret is not set stops in its first step",
         "The login reaches only the step that starts Claude Code and the step that cuts it out of the results",
         "A `key` run is Claude Code as a person with an API key has it, with no switch set",
         "the five other tools are stopped by name in the benchmark workflow's first step, before anything is fetched, and again by `bench.py`",
-        "there the key is in the environment of every program the model writes and every package it installs, as in SkillsBench",
         "gives an API key to every command, hook and MCP server it starts, and the plan's token to none",
         "The cut does not find a piece under 16 characters",
         "a program that looks still read the whole key from Claude Code's own process",
         "refuses every Bash command that holds a `for`, `while` or `until` loop",
-        "The SkillsBench workflow takes `key` by default",
         "GitHub keeps every secret a workflow names in the runner's memory, in a token's run too",
         "starts a run's own tests, which are the model's code by then, without the login",
         "a folder that names none is the plan's token",

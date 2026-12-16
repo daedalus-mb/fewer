@@ -240,7 +240,7 @@ jobs:
           # results, setup.json, facts.json and the Headroom proxy's log, gathered into a folder of
           # their own, laid out as the upload always had them. Claude Code ran with the login in
           # its environment, and Headroom's proxy sees it in every request: should a result or a
-          # log hold it, it is cut out, by skillsbench.yml's own step, word for word: the login as
+          # log hold it, it is cut out: the login as
           # it is, in base64, and any piece of these of 16 characters or more. Every file is read
           # first: one that cannot be read, a compressed one, a file or folder named with the
           # login, and a link that points outside the folder or names it, is not uploaded. The

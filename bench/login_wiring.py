@@ -18,9 +18,7 @@ on PATH; bash; python3. One task (T1 unless named), one run, the setups claude a
     is, in base64, a piece of each) comes out without it, no file of the folder the upload takes holds
     the login or a piece of it of 16 characters or more, and no step printed it.
 Prints a line for each, then "wiring: all as it must be" (exit 0), or what is not (exit 1). The answers
-of the made-up API are no answers to the task: the runs' tokens, dollars and scores mean nothing.
-SlopCodeBench's run (bench/scb/run.sh) needs Docker and its harness and is not run here; its login's
-lines are held by search/tests/scb_runner.rs."""
+of the made-up API are no answers to the task: the runs' tokens, dollars and scores mean nothing."""
 import base64, http.server, json, os, shutil, subprocess, sys, tempfile, threading
 
 HERE = os.path.dirname(os.path.abspath(__file__))
