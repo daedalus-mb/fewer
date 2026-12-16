@@ -447,7 +447,7 @@ for args, split, label in ((["tokens", "--here"], "2026-11-23T18:00:00", "split 
     ok(o == 0 or lines[1] == NONE7, "%s: what Fewer saved, first: %r" % (label, lines[1]))
     lines = lines[:1] + lines[1 + o:]
     ok(r.stdout.startswith("fewer: your Claude Code tokens, ") and lines[1].startswith("  too few chats before ") and lines[1].endswith(" to compare yet (%d; it needs 10)" % b["sessions"])
-       and lines[2].startswith("  since ") and lines[2].endswith(since) and lines[3] == "  same tasks with and without fewer, on clean machines: 86% fewer (github.com/hazemdawahi/fewer#benchmark)"
+       and lines[2].startswith("  since ") and lines[2].endswith(since) and lines[3] == "  9 everyday jobs with and without fewer, on clean machines: 89–94% fewer tokens, added together (github.com/hazemdawahi/fewer#benchmark)"
        and " tokens per message you send since " not in r.stdout and "UTC" not in r.stdout and "API" not in r.stdout
        and r.stdout.rstrip("\n").endswith("Counted on this computer, from your own Claude Code chats."), "%s: the card: %r" % (label, r.stdout[:600]))
     # the chat ran on Opus before and on Sonnet since (with the split given, Opus's m2 since too):
@@ -953,7 +953,7 @@ whereC = ["  your chats themselves: %d%% of them, about %s re-read every reply" 
           "  their helpers and workflow agents: %d%%, about %s every reply" % (100 - share_c, short_tokens(help_tok // len(helpC))),
           "  %d%% of your chats' own tokens were read while work ran in the background" % rround(busy_tok * 100 / main_tok),
           "  what would save the most in your chats themselves: a fresh chat once background work has ended",
-          "  same tasks with and without fewer, on clean machines: 86% fewer (github.com/hazemdawahi/fewer#benchmark)",
+          "  9 everyday jobs with and without fewer, on clean machines: 89–94% fewer tokens, added together (github.com/hazemdawahi/fewer#benchmark)",
           "  one chat is %d%% of your tokens with fewer" % ((sum(tokens_of(o) for o in longC + helpC if o["type"] == "assistant")) * 100 // all_tok), ""]
 ok(cardC[0] == 0 and linesC[1] == whyC and re.fullmatch(r"  with fewer since .+: %s tokens in 11 chats, 22 messages" % short_tokens(all_tok), linesC[2]) is not None and linesC[3:10] == whereC,
    "(C) why no percent, and where the tokens with fewer are:\n%s\nwant\n%s" % ("\n".join(linesC[:10]), "\n".join([whyC, "  with fewer since ..."] + whereC)))

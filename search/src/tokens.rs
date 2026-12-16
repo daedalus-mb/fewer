@@ -226,8 +226,9 @@ const ENDED: [&str; 4] = ["completed", "failed", "killed", "stopped"];
 /// The tools that stop a background task (their call names it: `task_id`, or `shell_id`).
 const STOP_TOOLS: [&str; 3] = ["TaskStop", "KillShell", "KillBash"];
 
-/// The benchmark's result (README.md, bench/): the same tasks with and without fewer.
-const BENCH_LINE: &str = "same tasks with and without fewer, on clean machines: 86% fewer (github.com/hazemdawahi/fewer#benchmark)";
+/// The benchmark's result (README.md, bench/): its 9 everyday jobs with and without fewer, as the
+/// README's one claim says it.
+const BENCH_LINE: &str = "9 everyday jobs with and without fewer, on clean machines: 89–94% fewer tokens, added together (github.com/hazemdawahi/fewer#benchmark)";
 
 impl Totals {
     pub fn tokens(&self) -> u64 {
@@ -1379,14 +1380,6 @@ pub struct Saved {
     pub window: Option<u64>,
 }
 
-/// How many agents run for the price of one: what the tokens would have been without Fewer for
-/// each token used ("4.5"; a whole number from 10 on, and "1" when nothing was saved).
-pub fn per_price(used: u64, saved: u64) -> String {
-    let x = (used + saved) as f64 / used.max(1) as f64;
-    let s = if x >= 9.95 { format!("{x:.0}") } else { format!("{x:.1}") };
-    s.strip_suffix(".0").map(str::to_string).unwrap_or(s)
-}
-
 impl Saved {
     /// A part of what the tokens would have been without Fewer (used and saved), in whole percent.
     pub fn pct(&self, part: u64) -> u64 {
@@ -1482,11 +1475,6 @@ fn saved_lines(m: &Saved, after: &Totals) -> String {
         if !why.is_empty() {
             out.push_str(&format!("  why so little: {}\n", why.join("; ")));
         }
-    } else {
-        // (as agents: how many run for the price of one; the helpers' and workflows' own)
-        let x = per_price(m.used, m.saved);
-        let agents = if m.agents_used > 0 { format!("; your helpers and workflows alone: {}", per_price(m.agents_used, m.agents_saved)) } else { String::new() };
-        out.push_str(&format!("  so you run {x} agents for the price of 1{agents}\n"));
     }
     // (what would change it, on their own records)
     for line in would_lines(m) {
@@ -3491,22 +3479,19 @@ mod tests {
         };
         let c = card_with("all projects", &on, &before, &after, true, Some(&m));
         assert_eq!(
-            c.lines().take(5).collect::<Vec<_>>(),
+            c.lines().take(4).collect::<Vec<_>>(),
             [
                 "fewer: your Claude Code tokens, all projects",
                 "  fewer saved you 1.9B tokens in the last 7 days: 23% of what your chats would have re-read without it",
                 "  counted from your chats' own records: 12 fresh chats, 3 chats made small, 5 fresh helpers, 400 outputs given short",
-                "  so you run 1.3 agents for the price of 1; your helpers and workflows alone: 1.1",
                 "  about 1.5B more by the map's estimate with a reminder to /clear a long chat (Fewer's plugin) (fewer analyze)",
             ],
             "{c}"
         );
         assert!(c.contains("% more tokens per message you send since ") && !c.contains("why so little"), "{c}");
         assert_eq!(line_with(&on, &before, &after, true, Some(&m)), "Fewer: saved 1.9B tokens in 7 days, 23%");
-        // (agents for the price of one: a whole number from 10 on; none saved: 1; no helpers: no part of theirs)
-        assert_eq!((per_price(100, 350), per_price(100, 900), per_price(100, 0), per_price(100, 300)), ("4.5".into(), "10".into(), "1".into(), "4".into()));
-        let solo = Saved { agents_used: 0, agents_saved: 0, ..m.clone() };
-        assert!(card_with("all projects", &on, &before, &after, true, Some(&solo)).contains("  so you run 1.3 agents for the price of 1\n"));
+        // (the card says tokens only: no line on agents and their price, since 1.3.1)
+        assert!(!c.contains("agents for the price"), "{c}");
         // (nothing more to save: no such line; two more: both named; one of each: said so)
         let none = Saved { more: Vec::new(), ..m.clone() };
         assert!(!card_with("all projects", &on, &before, &after, true, Some(&none)).contains(" more by "));

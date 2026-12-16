@@ -2418,7 +2418,7 @@ fn tenx_step(s: &Setup, o: Opts, t: &mut Talk, me: &Path, plan_shown: Plan) -> i
     let (head, rest, b1, b2) = if numbered { ("  2. ", "     ", "       - ", "         ") } else { ("", "", "  - ", "    ") };
     // (no settings.json yet: made, nothing to copy)
     let change = if was.is_some() { format!("it changes {} (a copy of the file is kept first)", tilde(&file)) } else { format!("it makes {} (there is none yet)", tilde(&file)) };
-    let what = format!("86% fewer tokens in our tests, with the same answers: {change} and writes fewer's agents' files in {}:", tilde(&dir.join("agents")));
+    let what = format!("89–94% fewer tokens on 9 everyday jobs added together in our tests, with the same answers: {change} and writes fewer's agents' files in {}:", tilde(&dir.join("agents")));
     writeln!(t.out, "{}", wrapped(head, rest, &if numbered { format!("Turn fewer on, {what}") } else { format!("fewer on turns it on, {what}") }))?;
     let bullet = |t: &mut Talk, text: &str| writeln!(t.out, "{}", wrapped(b1, b2, text));
     if lean.split(',').any(|r| r == "lean:agent") {
@@ -3061,7 +3061,7 @@ usage: fewer threads [on|off]
 With message threads on, Claude Code sends only a chat's newest message after its first request,
 and Anthropic's API then refuses to leave old tool outputs out of a long chat. With them off every
 request carries the whole chat, so Fewer's elephant memory can ask the API to leave a long
-helper's old outputs out of what Claude reads: fewer tokens, about the same dollars in our tests.
+helper's old outputs out of what Claude reads: fewer tokens in our tests.
 Fewer never sets this by itself. fewer off and fewer uninstall take the line out only when
 fewer threads off put it there; a line you wrote yourself stays. Settings (environment):
 FEWER_CLAUDE_DIR (Claude Code's folder, holding settings.json, default ~/.claude).";
@@ -4050,14 +4050,14 @@ mod tests {
         assert_eq!(calls(&d), [get_call(), add_call(&home), call(&PLIST), call(&MLIST), call(&MADD), call(&PINSTALL)]);
         // what changes is shown before the question, then claude's own output
         let h = home.display();
-        assert!(out.starts_with(&format!("fewer will make these changes in Claude Code:\n\n  1. Register fewer's MCP server for all your projects (user scope):\n       claude mcp add --scope user fewer -e FEWER_HOME={h} -- {ME} mcp\n\n  2. Turn fewer on, 86% fewer tokens in our tests")), "{out}");
+        assert!(out.starts_with(&format!("fewer will make these changes in Claude Code:\n\n  1. Register fewer's MCP server for all your projects (user scope):\n       claude mcp add --scope user fewer -e FEWER_HOME={h} -- {ME} mcp\n\n  2. Turn fewer on, 89–94% fewer tokens")), "{out}");
         // (fewer's changes shown before the one question that covers them, release check)
         assert!(flat(&out).contains("Settings you set yourself stay as they are; fewer off takes all of this back out. 3. Save your Claude Code chats ("), "{out}");
         // (the chats, saved by the same yes, said before the question too)
         assert!(flat(&out).contains(&format!("3. Save your Claude Code chats ({}) on this computer too, in {}, with secrets hidden: the token card and the start card come from them (sessions = on in {}; to stop: fewer memory sessions off). 4. Add fewer's slash commands to Claude Code ({}): /fewer-tokens, /fewer-analyze, /fewer-off, /fewer-on, /fewer-memory and /fewer-claude-md[-on|-off]. Only you run them: Claude is not told about them. Register fewer and turn it on (the changes above)? [y/N] Added stdio MCP server fewer with command: ", shown(&d, "claude/projects"), tilde(&home), shown(&home, "config"), shown(&d, "claude/commands"))), "{out}");
         // (and none of the plugin's: it is added once the setup went through)
         assert_eq!(out.matches("[y/N]").count(), 1, "{out}");
-        assert_eq!(out.matches("fewer on, 86% fewer tokens in our tests").count(), 1, "{out}");
+        assert_eq!(out.matches("fewer on, 89–94% fewer tokens").count(), 1, "{out}");
         assert!(out.contains(&format!("✓ Your Claude Code chats will be saved (sessions = on in {}).\n", shown(&home, "config"))), "{out}");
         assert!(out.ends_with(&format!("{}{USE_LINE}\n", plugin_added())), "{out}");
         // the stub read the arguments as claude does
@@ -4112,7 +4112,7 @@ mod tests {
         let (code, out, _) = talk(install, &s, Opts { dry_run: true, yes: false, ..Opts::default() }, true, "y\ny\n");
         assert_eq!(code, 0);
         let file = d.join("home").join("config");
-        assert!(flat(&out).contains(&format!("2. Turn fewer on, 86% fewer tokens in our tests, with the same answers: it makes {} (there is none yet)", shown(&d, "claude/settings.json"))), "{out}");
+        assert!(flat(&out).contains(&format!("2. Turn fewer on, 89–94% fewer tokens on 9 everyday jobs added together in our tests, with the same answers: it makes {} (there is none yet)", shown(&d, "claude/settings.json"))), "{out}");
         assert!(flat(&out).contains(&format!("3. Save your Claude Code chats ({}) on this computer too, in {}, with secrets hidden: the token card and the start card come from them (sessions = on in {}; to stop: fewer memory sessions off).", shown(&d, "claude/projects"), tilde(&d.join("home")), tilde(&file))), "{out}");
         assert!(out.ends_with("Dry run: nothing was changed. `fewer install` asks \"Register fewer and turn it on (the changes above)? [y/N]\" and makes them on a yes; `fewer off` takes fewer back out.\n"), "{out}");
         assert!(!out.contains("Register it?") && !out.contains("[y/N] "));
@@ -5191,7 +5191,7 @@ mod tests {
                 let cfg = config::read(&home);
                 assert_eq!((config::get(&cfg, "savers.start"), config::get(&cfg, "savers.lean")), (Some(""), Some("")), "{what}");
                 assert_eq!(config::get(&cfg, "savers.on"), Some("2026-11-20T10:00:00"), "{what}");
-                assert!(flat(&out).contains("✓ fewer is brought up to this version (a copy of the file before this change: ") && !out.contains("86%"), "{what}: {out}");
+                assert!(flat(&out).contains("✓ fewer is brought up to this version (a copy of the file before this change: ") && !out.contains("89–94%"), "{what}: {out}");
                 for flow in [ON, install as Flow] {
                     let (code, out, _) = talk(flow, &s, yes, false, "");
                     assert!(code == 0 && quiet(&out), "{what}: {out}");
@@ -5239,7 +5239,7 @@ mod tests {
                 assert_eq!(out, "✓ Fewer is on. To turn it off: fewer off\n");
             } else {
                 let said = flat(&out);
-                assert!(said.contains("✓ fewer is brought up to this version (a copy of the file before this change: ") && !said.contains("86%") && !said.contains("Turn fewer on") && !said.contains("[y/N]"), "{way}: {out}");
+                assert!(said.contains("✓ fewer is brought up to this version (a copy of the file before this change: ") && !said.contains("89–94%") && !said.contains("Turn fewer on") && !said.contains("[y/N]"), "{way}: {out}");
             }
             // a second update: on already
             let (code, out, _) = talk(install, &s, yes, false, "");
@@ -5300,7 +5300,7 @@ mod tests {
                     assert_eq!(out, "✓ Fewer is on. To turn it off: fewer off\n", "{v}");
                 } else {
                     let said = flat(&out);
-                    assert!(said.contains("✓ fewer is brought up to this version (a copy of the file before this change: ") && !said.contains("86%") && !said.contains("Turn fewer on") && !said.contains("[y/N]"), "{v}, {way}: {out}");
+                    assert!(said.contains("✓ fewer is brought up to this version (a copy of the file before this change: ") && !said.contains("89–94%") && !said.contains("Turn fewer on") && !said.contains("[y/N]"), "{v}, {way}: {out}");
                 }
                 // a second update: on already; off: their settings as they were
                 let (code, out, _) = talk(install, &s, yes, false, "");
@@ -5375,7 +5375,7 @@ mod tests {
                 assert_eq!(out, format!("✓ Fewer is on. To turn it off: fewer off\n{}", tools_said()));
             } else {
                 let said = flat(&out);
-                assert!(said.contains("✓ fewer is brought up to this version (a copy of the file before this change: ") && !said.contains("turns it on, 86%") && !said.contains("this version changes it in"), "{out}");
+                assert!(said.contains("✓ fewer is brought up to this version (a copy of the file before this change: ") && !said.contains("turns it on, 89–94%") && !said.contains("this version changes it in"), "{out}");
             }
             // the record as it was, and the token card's start
             let cfg = config::read(&home);

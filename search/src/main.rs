@@ -169,7 +169,7 @@ mod sample_tests;
 const MISMATCH: &str = "made for another archive, or before this one changed";
 
 const HELP: &str = "\
-fewer - 86% fewer tokens in Claude Code, with the same answers as without it
+fewer - 89–94% fewer tokens in Claude Code on 9 everyday jobs added together, with the same answers
 
 For you:
   fewer install                   put fewer into Claude Code (shows every change first, asks once)

@@ -484,7 +484,7 @@ def check_yes(ctx):
     ok(c.server() == {"scope": "user", "command": ctx.bin, "args": ["mcp"], "env": ["FEWER_HOME=" + c.home]}, "yes: the stub read %r" % c.server())
     # (the MCP server and fewer's changes shown before the one question that covers them,
     # as they are)
-    shown = "fewer will make these changes in Claude Code:\n\n  1. Register fewer's MCP server for all your projects (user scope):\n       %s\n\n  2. Turn fewer on, 86%% fewer tokens in our tests" % shlex.join([c.stub] + add_call(c, ctx.bin))
+    shown = "fewer will make these changes in Claude Code:\n\n  1. Register fewer's MCP server for all your projects (user scope):\n       %s\n\n  2. Turn fewer on, 89–94%% fewer tokens" % shlex.join([c.stub] + add_call(c, ctx.bin))
     ok(out.startswith(shown) and ("takes all of this back out. " + chats_said(c) + " " + slash_said(c) + " Register fewer and turn it on (the changes above)? [y/N] ") in flat(out), "yes: the change is shown before the question:\n%s" % out)
     commands = os.path.join(c.agent_dir("FEWER_CLAUDE_DIR"), "commands")
     ok(SLASH_ON in out and os.path.isdir(commands) and sorted(os.listdir(commands)) == SLASH_FILES and all("disable-model-invocation: true" in open(os.path.join(commands, f)).read() for f in SLASH_FILES), "yes: the slash commands written:\n%s" % out)
@@ -531,7 +531,7 @@ def check_dry_run(ctx):
             asked = out.count("[y/N] ")
         ok(code == 0 and asked == 0, "dry run (%s): exit %r, %d questions" % (run, code, asked))
         # (it changes the file, or makes it when there is none yet)
-        start = "2. Turn fewer on, 86%% fewer tokens in our tests, with the same answers: it %s %s" % ("changes" if os.path.exists(c.settings_file()) else "makes", c.settings_file())
+        start = "2. Turn fewer on, 89–94%% fewer tokens on 9 everyday jobs added together in our tests, with the same answers: it %s %s" % ("changes" if os.path.exists(c.settings_file()) else "makes", c.settings_file())
         ok(start in flat(out) and chats_said(c) in flat(out), "dry run (%s), the start: %r" % (run, out[:1500]))
         ok(out.endswith('Dry run: nothing was changed. `fewer install` asks "Register fewer and turn it on (the changes above)? [y/N]" and makes them on a yes; `fewer off` takes fewer back out.\n'), "dry run (%s), the end: %r" % (run, out[-200:]))
         ok(("\n       %s\n" % shlex.join([c.stub] + add_call(c, ctx.bin))) in out, "dry run (%s): the command:\n%s" % (run, out))
@@ -1134,7 +1134,7 @@ def check_ahead_time(ctx):
         code, out, err = c.pipe(runs[way])
         if way in ("update", "on"):
             ok(code == 0 and err == "" and open(c.settings_file(), encoding="utf-8").read() == mine and c.config() == record, "ahead time, %s: given, the rest kept: %r %r\n%s%s" % (way, c.settings(), c.config(), out, err))
-            said = ("✓ fewer is brought up to this version (a copy of the file before this change: " in flat(out) and "turns it on, 86%" not in flat(out)) if way == "update" else out == "✓ Fewer is on. To turn it off: fewer off\n"
+            said = ("✓ fewer is brought up to this version (a copy of the file before this change: " in flat(out) and "turns it on, 89–94%" not in flat(out)) if way == "update" else out == "✓ Fewer is on. To turn it off: fewer off\n"
             ok(said and "autoCompactWindow" not in out and restarts(out) == 0, "ahead time, %s: said as an update:\n%s" % (way, out))
             code, out, err = c.pipe(runs["update"])
             ok(code == 0 and ("fewer is on already in %s.\n" % c.settings_file()) in out, "ahead time, %s: a second update:\n%s" % (way, out))
@@ -1153,7 +1153,7 @@ def check_ahead_time(ctx):
         record = c.config()
         code, out, err = c.pipe(runs[way])
         ok(code == 0 and err == "" and b"savers.start = \n" in record and open(c.settings_file(), encoding="utf-8").read() == mine and c.config() == record, "ahead time, own agent, %s: given, fewer's start kept: %r %r\n%s%s" % (way, c.settings(), c.config(), out, err))
-        said = ("✓ fewer is brought up to this version (a copy of the file before this change: " in flat(out) and "86%" not in out) if way == "update" else out == "✓ Fewer is on. To turn it off: fewer off\n"
+        said = ("✓ fewer is brought up to this version (a copy of the file before this change: " in flat(out) and "89–94%" not in out) if way == "update" else out == "✓ Fewer is on. To turn it off: fewer off\n"
         ok(said, "ahead time, own agent, %s: said as an update:\n%s" % (way, out))
         c.done()
     theirs = {"hooks": [{"type": "command", "command": "my-check", "timeout": 10}]}
@@ -1874,7 +1874,7 @@ def check_brew_install(ctx):
     prefix, link = brew_prefix(c, ctx.bin)
     code, out, asked = c.tty(["install"], ["y", "n"], prog=link)
     ok(code == 0 and asked == 1, "brew install: exit %r, %d questions\n%s" % (code, asked, out))
-    shown = "fewer will make these changes in Claude Code:\n\n  1. Register fewer's MCP server for all your projects (user scope):\n       %s\n\n  2. Turn fewer on, 86%% fewer tokens in our tests" % shlex.join([c.stub] + add_call(c, link))
+    shown = "fewer will make these changes in Claude Code:\n\n  1. Register fewer's MCP server for all your projects (user scope):\n       %s\n\n  2. Turn fewer on, 89–94%% fewer tokens" % shlex.join([c.stub] + add_call(c, link))
     ok(out.startswith(shown) and out.endswith(PLUGIN_ON + USE_LINE + "\n" + MAP_NONE) and (QUESTION + "y\n") in out, "brew install: the screen and the end:\n%s" % out)
     ok(c.calls() == [GET, add_call(c, link)] + PLUGIN_CALLS and c.server() == {"scope": "user", "command": link, "args": ["mcp"], "env": ["FEWER_HOME=" + c.home]}, "brew install: registered %r %r" % (c.calls(), c.server()))
     hooks = hook_commands(c)

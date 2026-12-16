@@ -1,9 +1,11 @@
 # Changelog
 
-## Unreleased
+## 1.3.1 (2026-12-16)
 
+- Update with `fewer update`, then start Claude Code again; it updates Fewer's plugin too.
 - Fewer's plugin no longer loses your message in a program built on the Agent SDK (issue #2). Once a chat was long, the plugin held your next message back, cleared the chat and sent the message again; such a program got "Prompt dropped by a hook" as the answer to its message, and the reply came after it, where the program may show nothing (one that stops reading there ended the session first). Now a long chat's next message goes to a fresh chat only where one of Claude Code's own apps shows the session: the terminal, VS Code, the Desktop app or a phone. In any other program of the Agent SDK, and in `claude -p`, the message stays in the chat and is answered there, as without the plugin.
 - A fresh chat after a /clear or a compaction starts knowing the rules you gave earlier: up to 6 sentences of yours with "never", "always", "do not", "must", "make sure" and the like, from the start and the end of the chat (the first 64 MB and the last 8 MB of a very long one), in your own words under "Rules they gave earlier". `carry_rules = off` in Fewer's config turns it off.
+- Fewer's own screens say the benchmark's result as the README does: `fewer --help`, the install screen and the token card say 89–94% fewer tokens on 9 everyday jobs added together. The token card's "so you run N agents" line is gone.
 
 ## 1.3.0 (2026-12-10)
 
