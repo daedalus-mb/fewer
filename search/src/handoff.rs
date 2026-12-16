@@ -65,6 +65,14 @@ const RULE_HEAD_BYTES: u64 = 64 << 20;
 const RULE_LINE_BYTES: usize = 8 << 20;
 /// The card's line before the rules.
 const RULES_HEAD: &str = "  Rules they gave earlier, in their words (they hold unless they said otherwise):";
+/// The card's line before the person's last messages.
+const SAID_HEAD: &str = "  Their last messages, oldest first:";
+/// Claude Code's tags around text in a message of the person's that they did not type: an
+/// editor's selection, open file or problems (VS Code, JetBrains), a `!` command and its output,
+/// a slash command's name. No rule is taken from inside one (2026-12-16: an editor selection's
+/// "// never block here" and npm's "Do not use it." were taken for rules); a slash command's
+/// arguments are typed, so they count.
+const NOT_TYPED: [&str; 8] = ["ide_selection", "ide_opened_file", "ide_diagnostics", "bash-input", "bash-stdout", "bash-stderr", "command-name", "command-message"];
 
 /// A helper's record (helper_record) at most, in characters: the fresh helper that gets it
 /// re-reads it at every step.
@@ -211,11 +219,12 @@ fn sentences(text: &str) -> Vec<&str> {
     out.into_iter().map(str::trim).filter(|s| !s.is_empty()).collect()
 }
 
-/// The words of a sentence, lowercased, each with a space before and after.
+/// The words of a sentence, lowercased, each with a space before and after. A name joined with
+/// `_` is one word ("always_on", "dont_care", "must_use": no rule word in it); `_never_` is "never".
 fn spaced(s: &str) -> String {
     let mut out = String::from(" ");
-    for w in s.to_lowercase().replace('’', "'").split(|c: char| !(c.is_alphanumeric() || c == '\'')) {
-        let w = w.trim_matches('\'');
+    for w in s.to_lowercase().replace('’', "'").split(|c: char| !(c.is_alphanumeric() || c == '\'' || c == '_')) {
+        let w = w.trim_matches(|c: char| c == '\'' || c == '_');
         if !w.is_empty() {
             out.push_str(w);
             out.push(' ');
@@ -247,7 +256,32 @@ fn rule_key(r: &str) -> String {
     r.trim_end_matches('…').split_whitespace().collect::<Vec<_>>().join(" ").to_lowercase()
 }
 
-/// The rules a card a chat started with carried (its RULES_HEAD section), oldest first.
+/// A message's text as the person typed it: each NOT_TYPED block left out (one never closed: to
+/// the end), a slash command's arguments without their tags.
+fn typed(text: &str) -> String {
+    let mut out = text.replace("<command-args>", "").replace("</command-args>", "");
+    for tag in NOT_TYPED {
+        let (open, close) = (format!("<{tag}"), format!("</{tag}>"));
+        let mut from = 0;
+        while let Some(k) = out[from..].find(&open) {
+            let p = from + k;
+            // (the tag itself, not a longer name that starts with it)
+            let rest = &out[p + open.len()..];
+            if !(rest.starts_with(['>', '/']) || rest.starts_with(char::is_whitespace)) {
+                from = p + open.len();
+                continue;
+            }
+            let end = out[p..].find(&close).map_or(out.len(), |e| p + e + close.len());
+            out.replace_range(p..end, "\n");
+            from = p + 1;
+        }
+    }
+    out
+}
+
+/// The rules a card a chat started with carried, oldest first: its RULES_HEAD section's, then the
+/// rule-like sentences of the last messages it showed, which are newer (a rule in those messages
+/// is not in its rules, so it goes on from here: else it was lost at the second move, 2026-12-16).
 fn card_rules(o: &Json) -> Vec<String> {
     let Some(a) = o.get("attachment").filter(|a| a.get("type").and_then(Json::str) == Some("hook_additional_context")) else { return Vec::new() };
     let texts: Vec<&str> = match a.get("content") {
@@ -261,19 +295,24 @@ fn card_rules(o: &Json) -> Vec<String> {
         while let Some(r) = lines.next().and_then(|l| l.strip_prefix("    - ")) {
             out.push(r.trim().to_string());
         }
+        let mut said = t.lines().skip_while(|l| *l != SAID_HEAD).skip(1);
+        while let Some(m) = said.next().and_then(|l| l.strip_prefix("    - ")) {
+            out.extend(rules_in(&typed(m)));
+        }
     }
     out
 }
 
 /// The person's standing rules in the chat whose transcript is `path`, the newest RULES, oldest
 /// first, beyond the `said` messages the card shows: the rule-like sentences of every message
-/// they sent (the first RULE_HEAD_BYTES of the file and its last TAIL_BYTES), after the rules a
-/// card the chat started with carried (older than the chat's own).
+/// they sent (the first RULE_HEAD_BYTES of the file and its last TAIL_BYTES; a file no longer than
+/// both, whole), after the rules a card the chat started with carried (older than the chat's own).
 pub fn rules_of(path: &Path, said: &[String]) -> Vec<String> {
     let (mut cards, mut own) = (Vec::new(), Vec::new());
     let Ok(mut f) = std::fs::File::open(path) else { return Vec::new() };
     let Ok(len) = f.metadata().map(|m| m.len()) else { return Vec::new() };
-    let ranges = if len <= RULE_HEAD_BYTES { vec![(0, len)] } else { vec![(0, RULE_HEAD_BYTES), (len.saturating_sub(TAIL_BYTES).max(RULE_HEAD_BYTES), len)] };
+    // (two parts that meet would each leave out the line across their border: read whole)
+    let ranges = if len <= RULE_HEAD_BYTES + TAIL_BYTES { vec![(0, len)] } else { vec![(0, RULE_HEAD_BYTES), (len - TAIL_BYTES, len)] };
     let mut line = Vec::new();
     for (from, to) in ranges {
         // (from the start of a line: the one a range starts inside is the range before's)
@@ -309,7 +348,7 @@ pub fn rules_of(path: &Path, said: &[String]) -> Vec<String> {
                 && let Some(text) = full_words(&o, true)
                 && text.chars().count() <= RULE_MESSAGE_CHARS
             {
-                own.extend(rules_in(&text));
+                own.extend(rules_in(&typed(&text)));
             }
         }
     }
@@ -500,7 +539,8 @@ pub fn card(t: &Tail, what: &str, cwd: &Path) -> Option<String> {
     }
     let mut out = format!("Carried over from {what}: where the person was. fewer keeps that chat whole, word for word: its history and search tools find anything else in it.\n");
     if !t.said.is_empty() {
-        out.push_str("  Their last messages, oldest first:\n");
+        out.push_str(SAID_HEAD);
+        out.push('\n');
         for s in &t.said {
             out.push_str(&format!("    - {s}\n"));
         }
@@ -708,6 +748,62 @@ mod tests {
         // (a card with no rules passes none)
         let plain = card(&Tail { said: vec!["fix it".into()], ..Tail::default() }, "x", Path::new("/")).unwrap();
         assert!(carried(&chat_file("plain", &[card_line(&plain), said("1", "go"), reply("m", "ok", "", 5)])).rules.is_empty());
+    }
+
+    #[test]
+    fn a_rule_in_the_last_messages_goes_on_past_the_second_move() {
+        // (chat A: a rule early and one among the last three messages, which its card shows there only)
+        let a = [said("1", "Always run the tests."), said("2", "go"), said("3", "Never push to main."), said("4", "ok"), reply("m", "ok", "", 5)];
+        let ta = carried(&chat_file("move1", &a));
+        assert_eq!(ta.rules, ["Always run the tests."]);
+        let text = card(&ta, "your chat before /clear", Path::new("/w/p")).unwrap();
+        assert!(text.contains(&format!("{SAID_HEAD}\n    - go\n    - Never push to main.\n")), "{text}");
+        // (chat B starts with that card and gives no new rule: both go on to the next card)
+        let b = [card_line(&text), said("5", "next"), said("6", "more"), said("7", "and more"), reply("m2", "ok", "", 5)];
+        assert_eq!(carried(&chat_file("move2", &b)).rules, ["Always run the tests.", "Never push to main."]);
+    }
+
+    #[test]
+    fn a_rule_across_the_heads_end_is_read() {
+        use std::io::Write;
+        let d = std::env::temp_dir().join(format!("fewer-rules-edge-{}-{}", std::process::id(), crate::times::now_ms()));
+        std::fs::create_dir_all(&d).unwrap();
+        let p = d.join("c.jsonl");
+        let mut f = std::fs::File::create(&p).unwrap();
+        // (a first line that ends 10 bytes before the head's end: the rule's line goes across it)
+        let (chunk, mut left) = (vec![b'x'; 1 << 20], RULE_HEAD_BYTES as usize - 11);
+        while left > 0 {
+            let n = left.min(chunk.len());
+            f.write_all(&chunk[..n]).unwrap();
+            left -= n;
+        }
+        f.write_all(format!("\n{}\n{}\n", said("2", "Never edit z.rs."), said("3", "go")).as_bytes()).unwrap();
+        drop(f);
+        assert!(std::fs::metadata(&p).unwrap().len() > RULE_HEAD_BYTES);
+        assert_eq!(rules_of(&p, &[]), ["Never edit z.rs."]);
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn only_what_the_person_typed_gives_rules() {
+        let sel = "<ide_selection>The user selected the lines 1 to 2 from /w/a.rs:\n/// Callers must hold the pool lock.\n// never block here\n\nThis may or may not be related to the current task.</ide_selection>";
+        let lines = [
+            format!(r#"{{"type":"user","timestamp":"1","message":{{"content":[{{"type":"text","text":{}}},{{"type":"text","text":"fix the bug"}}]}}}}"#, Json::from(sel)),
+            said("2", "<bash-input>npm view left-pad</bash-input>"),
+            said("3", "<bash-stdout>npm WARN deprecated left-pad: Do not use it.</bash-stdout><bash-stderr></bash-stderr>"),
+            said("4", "<command-name>/review</command-name>\n<command-message>review</command-message>\n<command-args>make sure nothing breaks</command-args>"),
+            said("5", "set always_on to true in the dont_care branch, and add #[must_use] to fn f"),
+            said("6", "_never_ push to main"),
+            said("7", "<ide_opened_file>The user opened the file /w/b.rs in the IDE. Never mind it.</ide_opened_file>Always keep b.rs short."),
+            said("8", "go"),
+            said("9", "on"),
+            said("10", "next"),
+            reply("m", "ok", "", 5),
+        ];
+        assert_eq!(carried(&chat_file("typed", &lines)).rules, ["make sure nothing breaks", "_never_ push to main", "Always keep b.rs short."]);
+        // (a tag never closed: what follows it is no rule; a longer name is not the tag)
+        assert!(rules_in(&typed("<bash-stdout>Never mind, it failed")).is_empty());
+        assert_eq!(rules_in(&typed("<bash-stdoutx> never stop")), ["<bash-stdoutx> never stop"]);
     }
 
     #[test]
