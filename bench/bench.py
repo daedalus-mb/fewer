@@ -3556,8 +3556,8 @@ def median_of(v, field=TOKENS):
 
 
 def median_run(runs):
-    """The one real run that is shown of a row's runs, by one rule for pictures.py's
-    before-and-after picture and race/race.py's replay, so that both show the same run. RUNS: each
+    """The one real run that is shown of a row's runs, in pictures.py's before-and-after picture.
+    RUNS: each
     (tokens, dollars, round, name, ...), round its work folder's name and name its own
     (T9-fewer-2). Sorted by tokens, then by dollars, then by round, then by name; of an even count
     the lower middle one (index (n - 1) // 2), so it is always a run that was made (median_of's

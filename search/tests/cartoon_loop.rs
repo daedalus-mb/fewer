@@ -362,15 +362,13 @@ fn cartoon_gif_name_tag_stands_still_in_its_clear_space_and_its_own_colour() {
     assert!(near.is_empty(), "assets/cartoon.gif: the name tag, its clear space or its mark's colour changes:\n{}", near.join("\n"));
 }
 
-/// The story's video is coded as the race's is (bench/race/render.py): one quantizer, one key
-/// frame, no psychovisual noise, so the still name tag is coded once and then copied, the same
-/// in every frame; no constant-quality coding that redraws it a little differently each time.
+/// The story's video is coded with one quantizer, one key frame and no psychovisual noise, so
+/// the still name tag is coded once and then copied, the same in every frame; no constant-quality
+/// coding that redraws it a little differently each time.
 #[test]
 fn cartoon_make_gif_codes_the_video_so_the_name_tag_stands_still() {
-    let race = read("bench/race/render.py");
     let make = read("assets/cartoon/make_gif.py");
     let settings = "psy=0:aq-mode=0:keyint=infinite:scenecut=0";
-    assert!(race.contains(settings), "bench/race/render.py codes its video with {settings}");
     assert!(make.contains(settings) && make.contains("\"-qp\", \"18\""), "make_gif.py: the video is not coded with -qp 18 and {settings}");
     assert!(!make.contains("-crf"), "make_gif.py: the video is coded at a constant quality (-crf)");
 }

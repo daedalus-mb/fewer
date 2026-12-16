@@ -58,5 +58,4 @@ The exact wording of each task is at the top of `bench.py`. Every run behind the
 - [LOGIN.md](LOGIN.md): logging in with the plan's token or an API key, what a key reaches, how a login is kept out of the results.
 - [SETUPS.md](SETUPS.md): another model or version, other jobs and setups, and what the report says.
 - [TOOLS.md](TOOLS.md): the same tasks on five other tools.
-- [race/README.md](race/README.md): the race video, and how to record it again.
 - [RESULTS.md](RESULTS.md): the folders of runs, the numbers and pictures made from them, the web tasks.

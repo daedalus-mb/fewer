@@ -4,17 +4,14 @@ claude and fewer, a tool with no runs (rtk), one wrong answer and one round that
 then, each in its own test: a folder without facts.json, rounds of several Fewer commits, the tools'
 batch, a folder of --sdk runs, a folder that ran only part of the main page's tasks, the long review's
 "up to", the models, the tools' marks, the helper jobs and the controls.
-Then the one rule that picks the real run shown of a row (bench.median_run): its own tests, the
-before-and-after picture's two runs by it, and, on the committed results, that this picture and the race
-(bench/race/race.py) show the same two runs, as README.md says under the picture.
+Then the one rule that picks the real run shown of a row (bench.median_run): its own tests, and the
+before-and-after picture's two runs by it.
 Run: python3 bench/pictures_test.py (search/tests/pictures_py.rs runs it with the rest)."""
 import contextlib, io, itertools, json, os, re, shutil, sys, tempfile, unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import pictures  # noqa: E402
-sys.path.insert(0, os.path.join(HERE, "race"))
-import race  # noqa: E402  (the race: held to the before-and-after picture's two runs below)
 
 REPO = os.path.dirname(HERE)
 
@@ -200,10 +197,9 @@ class Pictures(unittest.TestCase):
         run(self.res, self.work)
         self.assertIn("Not both answers were right", self.read("assets/before-after-light.svg"))
 
-    def test_a_run_of_100_seconds_or_more_reads_the_same_in_the_picture_and_in_the_race(self):
-        # (p) the before-and-after picture writes a run's seconds as the benchmark does (bench.secs), which the race's
-        # counters do too: one decimal under 100 s, none from 100 s up. Before, the picture wrote one decimal at any
-        # size, so the same run read "123.4 s" in the picture and "123 s" in the race.
+    def test_a_run_of_100_seconds_or_more_reads_as_the_benchmark_writes_it(self):
+        # (p) the before-and-after picture writes a run's seconds as the benchmark does (bench.secs): one decimal
+        # under 100 s, none from 100 s up. Before, the picture wrote one decimal at any size ("123.4 s").
         def rounds_of(claude, fewer):
             r = dict((k, v) for k, v in ROUNDS["a"].items() if k[0] == "T1")
             r[("T9", "claude")], r[("T9", "fewer")] = claude, fewer
@@ -214,18 +210,13 @@ class Pictures(unittest.TestCase):
             fh.write('<img src="assets/before-after-light.svg" alt="old" width="880">\n')
         files, said = pictures.build(res, work)
         alt = re.search(r'<img src="assets/before-after-light\.svg" alt="([^"]*)"', files[os.path.join(work, "README.md")]).group(1)
-        r = race.Race([os.path.join(res, name) for name in ("a", "b")])
-        last = "\n".join(race.frame(r, r.end, 160, 40, color=False))
-        for head, x, want, never in (("Claude Code alone", r.left, "1,235 s", "1234.6 s"), ("With Fewer", r.right, "123 s", "123.4 s")):
-            self.assertEqual((x.folder, pictures.bench.secs(x.seconds)), ("a", want))
-            # (the race's line under its counter; the picture's alt text in README.md; the picture's Seconds row and
-            # its description)
-            self.assertIn("%s  ·  %d tool call" % (want, len(x.calls)), last)
-            self.assertIn("%s: %s tokens, %s, %d tool calls" % (head, "{:,}".format(x.tokens), want, len(x.calls)), alt)
+        for head, run, tokens, want, never in (("Claude Code alone", "T9-claude-1", "1,000", "1,235 s", "1234.6 s"), ("With Fewer", "T9-fewer-1", "100", "123 s", "123.4 s")):
+            # (the picture's alt text in README.md; the picture's Seconds row and its description)
+            self.assertIn("%s: %s tokens, %s, " % (head, tokens, want), alt)
             self.assertNotIn(never, alt)
             for th in ("light", "dark"):
                 ba = files[os.path.join(work, "assets", "before-after-%s.svg" % th)]
-                self.assertIn(">%s/%s<" % (x.folder, x.file), ba)
+                self.assertIn(">a/%s<" % run, ba)
                 self.assertIn(">%s<" % want, ba)
                 self.assertNotIn("$", ba)
                 self.assertNotIn(never, ba)
@@ -235,7 +226,7 @@ class Pictures(unittest.TestCase):
         self.assertEqual(pictures.bench.secs(None), "-")
 
     def test_the_before_and_after_runs_are_the_one_rules(self):
-        # (o) the picture's two runs by the one rule (bench.median_run, the race's too), where tokens tie and dollars
+        # (o) the picture's two runs by the one rule (bench.median_run), where tokens tie and dollars
         # differ. With Fewer: 100 tokens in all six runs, at $0.01, $0.012, $0.05, $0.059, $0.06 and $0.061: the
         # lower middle one is round a's run 3 ($0.05), not the first by name (round a's run 1, $0.01: the run drawn
         # before this rule). Alone: 1,000, three of 2,000 and two of 3,000 tokens; two of the 2,000 cost $3.10: round
@@ -263,11 +254,6 @@ class Pictures(unittest.TestCase):
             (rname, name, rec, right), n = pictures.median_record(g, "T9", setup)
             self.assertEqual((rname, name, pictures.bench.tokens(rec), pictures.bench.cost(rec), rec["_seconds"]), want)
             self.assertEqual((right, n), (True, 6))
-        # the race, given the same two folders, replays the same two runs (in whatever order they are given)
-        for works in (("a", "b"), ("b", "a")):
-            r = race.Race([os.path.join(res, w) for w in works])
-            self.assertEqual((r.left.folder, r.left.file, r.left.tokens, r.left.dollars, r.left.seconds), ("b", "T9-claude-1", 2000, 3.1, 43))
-            self.assertEqual((r.right.folder, r.right.file, r.right.tokens, r.right.dollars, r.right.seconds), ("a", "T9-fewer-3", 100, 0.05, 7))
 
     def test_a_round_that_ended_in_an_error_is_never_drawn(self):
         r = os.path.join(self.res, "b", "results", "T9-fewer-1.json")
@@ -811,9 +797,7 @@ class TheMedianRun(unittest.TestCase):
     def test_one_run_and_no_runs(self):
         only = (7, 0.5, "a", "T9-x-1")
         self.assertEqual(self.pick([only]), only)
-        # (no runs: an error, as before the one rule, when race.py's median raised IndexError and median_record
-        # statistics.StatisticsError; neither program gets there: race.py stops first with its own message, and a
-        # picture is drawn only when its rows are in the results)
+        # (no runs: an error; pictures.py never gets there: a picture is drawn only when its rows are in the results)
         with self.assertRaises(IndexError):
             self.pick([])
 
@@ -840,80 +824,6 @@ class TheRealReadme(unittest.TestCase):
         self.assertEqual(refused, [])
         self.assertIn("with <!--n:model-name-->Opus 5.5<!--/n-->." + KEY_PIECE + " <!--n:main-right-->", key)
         self.assertEqual(key.replace(KEY_PIECE, ""), text)
-    def test_the_before_and_after_picture_and_the_race_show_the_same_two_runs(self):
-        # (the picture's two runs as pictures.py draws them from the committed results, and the race's when it is
-        # given the folders the picture took them from: the same folder, the same run, the same tokens, dollars and
-        # seconds; then what a reader sees: the picture's alt text in README.md and the race's last frame; and the
-        # race with no folder given, as README.md's GIF is made, takes those folders. A change of either program's
-        # rule, or of the folders one of them takes, fails here.)
-        results = os.path.join(REPO, "bench", "results")
-        files, said = pictures.build(results, REPO)
-        took = [m.group(1).split(", ") for m in (re.match(r"before-after: drawn from [^(]*\(\d+ rounds?, \d+ runs: ([^;]*);", x) for x in said) if m]
-        self.assertEqual(len(took), 1, said)
-        took = took[0]
-        r = race.Race([os.path.join(results, name) for name in took])
-        sides = (("Claude Code alone", r.left), ("With Fewer", r.right))
-        for th in ("light", "dark"):
-            drawn = re.findall(r">([^<>/ ]+)/(T9-[a-z-]+-\d+)<", files[os.path.join(REPO, "assets", "before-after-%s.svg" % th)])
-            self.assertEqual(drawn, [(x.folder, x.file) for _, x in sides], "the picture draws these two runs, the race replays others")
-        # (README.md's GIF is a recording of race.py: the two runs it was recorded from stand beside it, written by
-        # bench/race/render.py; bench/race/race_test.py holds that file to the GIF itself and to race.py's two runs
-        # of today, to the number. So results that move the picture's runs fail here until the GIF is recorded again.)
-        with open(os.path.join(REPO, "assets", "race.gif.json"), encoding="utf-8") as fh:
-            told = json.load(fh)
-        self.assertEqual([(x["folder"], x["run"]) for x in told["runs"]], [(x.folder, x.file) for _, x in sides],
-                         "README.md's GIF was recorded from other runs than its before-and-after picture draws: record it again (python3 bench/race/render.py --mp4 race.mp4)")
-        for _, x in sides:
-            self.assertIn(x.folder, took)
-            rec = pictures.slurp(os.path.join(results, x.folder, "results", x.file + ".json"), True)
-            self.assertEqual((x.tokens, x.dollars, x.seconds), (pictures.bench.tokens(rec), pictures.bench.cost(rec), rec["_seconds"]))
-        last = "\n".join(race.frame(r, r.end, 160, 40, color=False))
-        for head, x in sides:
-            # (bench.secs: the picture and the race both write a run's seconds with it, at any size: the test of a run
-            # of 100 seconds or more, above)
-            tokens, secs = "{:,}".format(x.tokens), pictures.bench.secs(x.seconds)
-            for line in race.big(tokens):
-                self.assertIn(line, last)
-            self.assertIn("%s  ·  %d tool call%s" % (secs, len(x.calls), "" if len(x.calls) == 1 else "s"), last)
-        self.assertEqual([os.path.basename(d) for d in race.default()], took, "race.py with no folder given (as README.md's GIF is recorded: bench/race/render.py) "
-                         "does not take the folders the before-and-after picture is drawn from: record the GIF from those folders, named")
-
-    def test_the_rule_is_one_function_that_both_programs_call(self):
-        # (the test above holds that the picture and the race show the same two runs; this one that they take them
-        # by ONE function, not by two that agree today. With bench.median_run changed for another rule (the last run
-        # by its order: never the lower middle one of two runs or more), both programs show that rule's two runs. A
-        # program that kept a sort of its own, were it a word-for-word copy, would still show the median run, and
-        # fail here. And both ask it of as many runs a side: the same runs.)
-        from unittest import mock
-        self.assertIs(race.bench, pictures.bench, "the two programs import two benchmarks")
-        results = os.path.join(REPO, "bench", "results")
-        asked = []
-
-        def last(runs):
-            runs = list(runs)
-            asked.append(len(runs))
-            return sorted(runs, key=lambda r: tuple(r[:4]))[-1]
-
-        def shown():
-            del asked[:]
-            files, _ = pictures.build(results, REPO)
-            by_picture = list(asked)
-            r = race.Race(race.default())
-            drawn = [re.findall(r">([^<>/ ]+)/(T9-[a-z-]+-\d+)<", files[os.path.join(REPO, "assets", "before-after-%s.svg" % th)]) for th in ("light", "dark")]
-            return drawn, [(x.folder, x.file) for x in (r.left, r.right)], by_picture, asked[len(by_picture):]
-
-        drawn, raced, _, _ = shown()
-        self.assertEqual(drawn, [raced, raced])
-        with mock.patch.object(pictures.bench, "median_run", last):
-            drawn, other, by_picture, by_race = shown()
-        self.assertEqual(drawn, [other, other], "with another rule in bench.median_run the picture and the race show different runs: one of them picks by a rule of its own")
-        for mine, medians in zip(other, raced):
-            self.assertNotEqual(mine, medians, "with another rule in bench.median_run the same run is shown: neither program asks bench.median_run")
-        # (each program asked it once a side, Claude Code alone and then with Fewer, of as many runs)
-        self.assertEqual(len(by_race), 2)
-        self.assertEqual(by_picture, by_race)
-        self.assertTrue(all(n >= 2 for n in by_race), by_race)
-
     def test_no_sentence_line_begins_with_a_number_mark(self):
         # (GitHub ends a paragraph at a line that begins with an HTML comment: on 2026-12-09 a
         # picture of the README as GitHub renders it showed five sentences split in two. A mark

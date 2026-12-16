@@ -764,7 +764,7 @@ def draw_headline(e, groups, pal):
 def median_record(g, task, setup):
     """((round name, run name, record, right), how many runs): the row's median run over every round's
     runs, by bench.median_run (by tokens, then by dollars, then by round, then by run name; of an even
-    count the lower middle one): the race's rule too (race/race.py), so both show the same run."""
+    count the lower middle one)."""
     runs = []
     for r in g.rounds:
         for name, res in r.raw.get((task, setup), []):
@@ -803,8 +803,7 @@ def draw_before_after(e, groups, pal):
     title = "One job, before and after: %s" % bench.NAMES[task][0].lower() + bench.NAMES[task][1:]
     sub = "One real run of each: the median run by tokens, out of %s." % " and ".join("%d %s" % (x["n"], "alone" if x["s"] == "claude" else "with Fewer") for x in sides)
     heads = ("Claude Code alone", "With Fewer")
-    # (a run's seconds as the benchmark writes them, bench.secs: one decimal under 100 s, none from 100 s up, as the
-    # race's counters write them (race/race.py), so the same run reads the same in both)
+    # (a run's seconds as the benchmark writes them, bench.secs: one decimal under 100 s, none from 100 s up)
     rows = [("Input tokens", lambda x: comma(x["parts"][0])), ("Cache writes", lambda x: comma(x["parts"][1])), ("Cache reads", lambda x: comma(x["parts"][2])),
             ("Output tokens", lambda x: comma(x["parts"][3])), ("Tokens (input + cache)", lambda x: comma(x["tok"])),
             ("Seconds", lambda x: bench.secs(x["secs"])), ("Tool calls", lambda x: calls_say(x["res"]))]

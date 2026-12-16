@@ -6,9 +6,9 @@ headless Chrome screenshot (1280 x 720, Chrome in profile folders of its own, ne
 ffmpeg joins them: the GIF 800 px wide on one palette, at most 3 MB, and with --mp4 a video for
 the posts (1280 x 720, H.264, yuv420p, no sound). The palette holds the page's own colours
 exactly (each #RRGGBB in loop.html) beside the ones palettegen picks, and paletteuse does not
-dither, so the name tag's mark is #D97757 itself; the video is coded as bench/race/render.py
-codes the race's (one quantizer, one key frame, no psychovisual noise), so the still name tag
-is the same in every frame. Standard library only.
+dither, so the name tag's mark is #D97757 itself; the video is coded with one quantizer, one
+key frame and no psychovisual noise, so the still name tag is the same in every frame.
+Standard library only.
 
   python3 assets/cartoon/make_gif.py --work DIR                    the GIF
   python3 assets/cartoon/make_gif.py --work DIR --mp4 cartoon.mp4  the GIF and the video
@@ -39,7 +39,7 @@ SIZE = (1280, 720)
 QUIET = ["--disable-background-networking", "--disable-component-update", "--disable-sync",
          "--disable-domain-reliability", "--no-pings", "--no-first-run", "--no-default-browser-check",
          "--disable-extensions", "--metrics-recording-only"]
-# (one quantizer, one key frame, no psychovisual noise, as bench/race/render.py: the still parts
+# (one quantizer, one key frame, no psychovisual noise: the still parts
 # are coded once and then copied, so the name tag's pixels are the same in every frame)
 MP4 = ["-c:v", "libx264", "-preset", "slow", "-qp", "18", "-x264-params", "psy=0:aq-mode=0:keyint=infinite:scenecut=0",
        "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an"]
