@@ -453,20 +453,15 @@
   API to leave its oldest tool outputs and the texts its tool calls wrote out of what Claude reads
   (the newest 3 kept, in batches so the cache holds). Every tool call stays in the chat, so the
   agent runs or reads again what it needs; Claude Code's own copy stays whole; the main chat is
-  never changed. `fewer autoclear off` or `agent_memory = off` turns it off. (Corrected after the
-  release: this entry first said a long helper job used about 60% fewer tokens with it; that job's
-  helper never grew past 60K, so elephant memory was not used there. Its savings on long agents
-  are being measured.)
+  never changed. `fewer autoclear off` or `agent_memory = off` turns it off.
 - `fewer tokens` leads with what Fewer saved, as a part of what your tokens would have been
-  without it, and how many agents you run for the price of one ("Fewer saved about 23% of your
-  tokens in the last 7 days", "so you run 1.3 agents for the price of 1; your helpers and
-  workflows alone: 1.4"); the line above the prompt says the same. The old per-message
-  comparison is gone: a chat's length moved it more than Fewer did.
+  without it ("Fewer saved about 23% of your tokens in the last 7 days"); the line above the
+  prompt says the same. The old per-message comparison is gone.
 - Explore and Plan helpers, which never edit, read files with `fewer read` instead of whole-file
   Read, every file in one call. A helper whose job names files gets the parts of them the job
-  asks about first (`fewer parts FILE... "JOB"`): on a workflow of 4 agents, 35% fewer tokens.
-  A workflow's agents start with Fewer's helper recipe and their files read ahead, and the Skill
-  tool's ~20K-character workflow guide is given as Fewer's one-page card.
+  asks about first (`fewer parts FILE... "JOB"`). A workflow's agents start with Fewer's helper
+  recipe and their files read ahead, and the Skill tool's ~20K-character workflow guide is given
+  as Fewer's one-page card.
 - The new elephant logo, in the README, the plugin's icon and the Fewer map.
 - A trim of a long chat's old outputs, off by default (`trim = on`): on our long workday it tied
   fresh chats, so fresh chats stay the default.
@@ -482,9 +477,7 @@
   step of a helper (subagent) reads 200K tokens, Fewer's plugin stops it (its next tool calls are
   refused, so it ends with a short note of what is done, what is left and what it found) and runs
   the same job in a fresh helper that goes on from the note. Up to 4 fresh helpers a job, one
-  after another; the main chat waits as for any helper and gets one report, the last one's. Off
-  by default because on our long helper benchmark it cost more, not less: today's helpers finish
-  in a few big steps, and a fresh one redoes work.
+  after another; the main chat waits as for any helper and gets one report, the last one's.
 - Helpers together: when Claude starts several helpers in the background at once, each report
   used to wake the main chat on its own, and each wake re-read the whole chat ("2 of 4 helpers
   done, waiting..."). Fewer's plugin now holds the reports until the last helper of that turn is
@@ -497,9 +490,8 @@
 
 - Fresh chats by themselves: Fewer's plugin does the `/clear` for you. Once a chat re-reads 80K
   tokens a reply, your next message goes to a fresh chat, word for word, and Fewer carries over
-  where you were. On a 45-message workday: 62% fewer tokens than Fewer without it, every answer
-  right. Short replies such as "yes", slash commands, pictures, `@files`, messages sent while
-  Claude works and chats with work in the background stay where they are. On by default;
+  where you were. Short replies such as "yes", slash commands, pictures, `@files`, messages sent
+  while Claude works and chats with work in the background stay where they are. On by default;
   `fewer autoclear off` turns it off, `fewer autoclear` says which it is. Install's question
   about the plugin says so.
 
@@ -513,11 +505,8 @@
   each time.
 - The smaller start leaves out more of the tools your chats never used: also Monitor,
   SendMessage, the Cron tools, TaskStop and a few account tools, and, once you have 10 chats,
-  the worktree tools and NotebookEdit (with Workflow). In a usual chat Claude Code holds back
-  most of these anyway, so they cost little there; where it loads every tool in full (its tool
-  search off: some providers, proxies, and harnesses such as SlopCodeBench's), they were about
-  20,000 characters of every step. Install and `fewer on` say how many were left out; `fewer
-  tools` lists them.
+  the worktree tools and NotebookEdit (with Workflow). Install and `fewer on` say how many were
+  left out; `fewer tools` lists them.
 - Fixed: the smaller start left nothing out on a computer with chats, because Claude Code writes
   its whole tool list into every chat and Fewer took that for use. Only a real call counts now.
 - Claude makes many changes to one file in one message, or writes the file whole when most of
@@ -533,8 +522,7 @@
   tests run once, fixed together, run once more (the job's own words come first). When the job
   names a test run your rules let run, or a few small files, the helper gets them read ahead too.
   Only the helper pays for these lines, never the main chat; your permission rules decide as
-  before. In our long-helper benchmark the runs that worked this way took 314-384K tokens, the
-  ones that read one file a step 1.3-2.1M, every answer right both ways.
+  before.
 - New: a smaller start, on by default. Every step re-reads each tool's description, so Fewer
   leaves out of Claude's start the Claude Code tools your chats of the last 30 days never used:
   ScheduleWakeup (`/loop`), ReportFindings (`/code-review`'s list of findings), ListAgents
@@ -552,14 +540,12 @@
 
 - New: helpers of Claude Code's own kinds (Explore, general-purpose, Plan, a plugin's agents) get
   Fewer's few tool lines when they start (a SubagentStart hook, under 600 characters); Fewer's own
-  helpers already carry them. One Explore helper reviewing 20 files: 2.49M tokens without Fewer,
-  89K with it (96% fewer), 8 of 9 answers right against 5 of 9 without these lines.
+  helpers already carry them.
 - New: a helper's handoff. Claude Code never shortens a helper's chat while it works, and every
   step re-reads all of it. Past about 100,000 tokens, Fewer asks the helper once to finish its
   step and end with a handoff note (what is done, with every file changed; what is left; the
   facts found; the next step), and Fewer's rules tell the main chat to start a new helper from it.
-  Only helpers the main chat starts, never a workflow's agents. One long helper (about 60 steps):
-  2.18M tokens before, 577K now (Claude Code alone: 1.73M), every answer right.
+  Only helpers the main chat starts, never a workflow's agents.
 - New: Homebrew (macOS, Linux): `brew install hazemdawahi/fewer/fewer`, then `fewer install`.
   Claude Code is given Homebrew's link (`<prefix>/bin/fewer`), never a Cellar folder, so a brew
   upgrade breaks no hook. `fewer update` runs `brew update` (not with HOMEBREW_NO_AUTO_UPDATE set)
@@ -598,18 +584,16 @@
   now matches them with Claude Code's own rules, and still refuses everything it refused before.
   Inside Claude Code's sandbox, where Fewer cannot see Claude Code's command line, the start of a
   chat keeps that chat's rules in Fewer's store; without them Fewer reads nothing and points to
-  Claude Code's Read. Reading a file takes about 1 ms longer.
+  Claude Code's Read.
 - Fixed: if you answered no to the install's question, `fewer on` now sets Fewer up completely, as
   a yes does (its MCP server, your chats saved, the slash commands); before, it only turned Fewer
   on. The no still changes nothing in Claude Code and names `fewer install` for later. It notes
   where the one-line install put Fewer, so `fewer update` leaves Claude Code as it is and
   `fewer uninstall` asks before it removes the programs and the PATH line.
-- Fixed: a workflow's agents spent more tokens with Fewer than without it. Each agent read its
-  long files with one `fewer read`, which stopped when they did not fit, and each "read on" was a
-  step of its own that read the agent's whole chat again (a workflow of 4 agents reviewing 20
-  files: 31% more tokens than without Fewer). Now `fewer read` shows the first files that fit
-  whole and lists the rest as commands to send together in one message: 16% fewer tokens than
-  without Fewer on the same job. A file a Read deny rule blocks is still refused, never listed.
+- Fixed: a workflow's agents each read their long files with one `fewer read`, which stopped when
+  they did not fit, and each "read on" was a step of its own that read the agent's whole chat
+  again. Now `fewer read` shows the first files that fit whole and lists the rest as commands to
+  send together in one message. A file a Read deny rule blocks is still refused, never listed.
 - Benchmark: `--claude-md` gives the made-up project a CLAUDE.md, and the `fewer-rules` setup
   measures Fewer's agents loading it too (`subagents_claude_md = on`); the helpers' table shows
   each run's time, CPU seconds and most memory.
@@ -735,17 +719,14 @@
 
 ## 1.2.11 (2026-12-01)
 
-- Long chats cost about half. When your message names a file too long for one hook's text
-  (Claude Code moves a hook's text past 10,000 characters to a file), two more read-ahead hooks
-  give it whole, so Claude answers in one step instead of reading the rest itself, a step that
-  re-read your whole chat. On a long workday in one chat (9 tasks, 45 messages, run twice on
-  GitHub's clean Linux machine, every answer right): 53% fewer tokens than Claude Code alone, and
-  84% fewer when you type `/clear` at each new task.
+- When your message names a file too long for one hook's text (Claude Code moves a hook's text
+  past 10,000 characters to a file), two more read-ahead hooks give it whole, so Claude answers
+  in one step instead of reading the rest itself, a step that re-read your whole chat.
 - `fewer update` adds the two read-ahead hooks; `fewer off` and `fewer uninstall` take them out
   with the others.
-- The benchmark has that workday (`--tasks L3 --setups claude,fewer,fewer-clear`): its messages
-  are typed into one running Claude Code as a person types them, and `fewer-clear` types a real
-  `/clear` before each new task. See bench/README.md.
+- The benchmark has a long workday in one chat (`--tasks L3 --setups claude,fewer,fewer-clear`):
+  its messages are typed into one running Claude Code as a person types them, and `fewer-clear`
+  types a real `/clear` before each new task. See bench/README.md.
 
 ## 1.2.10 (2026-12-01)
 
@@ -804,14 +785,12 @@
 
 - Install now says what an older chat gets when you reopen it: Fewer's shorter outputs and
   read-ahead. Claude Code keeps the setup a chat began with, so Fewer's rules come with new
-  chats. (Giving an old chat the rules when it is reopened was tried and measured: about 1,200
-  more tokens a task and no step saved, so Fewer does not.)
+  chats.
 - checks/oldchat_check.py: a real Claude Code against a made-up API checks what old and new
   chats get when reopened, from a terminal and the way VS Code reopens them.
 - The benchmark can measure an old chat reopened with Fewer (`--setups claude,fewer-old`), and
   both setups now have the same tools: on Mac and Linux the "Claude Code alone" side had Glob
-  and Grep, which Claude Code leaves out by default. The main page's 86% holds on the Windows
-  runs alone, which this did not touch.
+  and Grep, which Claude Code leaves out by default.
 
 ## 1.2.6 (2026-11-30)
 
@@ -891,8 +870,8 @@
 
 - Claude Code runs as normal: Fewer no longer turns any of its features off. Workflows,
   subagents, skills, plan mode, Claude's questions, the to-do list, Artifacts and the AI-written
-  chat titles are as you have them, on or off. Fewer still uses its own cheaper ways first (the
-  web, pictures, skills) and makes the agents it starts in workflows and subagents lean.
+  chat titles are as you have them, on or off. Fewer still uses its own ways first (the web,
+  pictures, skills) and makes the agents it starts in workflows and subagents lean.
 - An update from an earlier version gives back what that version turned off (only where it is
   still at Fewer's own value).
 - Read-ahead: before Claude's first reply, Fewer reads what your message names and hands Claude
@@ -928,7 +907,7 @@
 
 The first release.
 
-- Claude Code uses 87% fewer tokens, with the same answers as without fewer. Measured with a
+- Claude Code uses fewer tokens, with the same answers as without fewer. Measured with a
   fresh Claude Code 2.1.332 and Claude Opus 5.5 on 9 tasks, 3 runs each: every answer was right,
   with fewer and without it.
 - Claude reads short versions of long output (a test run's failures, a build's errors, a table's
